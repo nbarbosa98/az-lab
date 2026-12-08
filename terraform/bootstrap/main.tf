@@ -56,6 +56,10 @@ resource "azurerm_storage_account" "tfstate" {
   }
 
   tags = local.tags
+
+  lifecycle {
+    prevent_destroy = true # holds every stack's state
+  }
 }
 
 resource "azurerm_storage_container" "tfstate" {
@@ -65,6 +69,10 @@ resource "azurerm_storage_container" "tfstate" {
 
   # The bootstrap runner needs data-plane rights before it can create the container.
   depends_on = [azurerm_role_assignment.runner_blob]
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_role_assignment" "runner_blob" {

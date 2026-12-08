@@ -5,20 +5,24 @@
 set -euo pipefail
 base="$1"; head="$2"
 
-changed=$(git diff --name-only "$base" "$head")
-
-all_stacks() {
-  for d in terraform/stacks/*/; do
-    ls "$d"*.tf >/dev/null 2>&1 && basename "$d"
-  done
+has_tf() {
+  compgen -G "terraform/stacks/$1/*.tf" >/dev/null
 }
 
+changed=$(git diff --name-only "$base" "$head")
+
+candidates=()
 if grep -q '^terraform/modules/' <<<"$changed"; then
-  stacks=$(all_stacks)
+  for d in terraform/stacks/*/; do candidates+=("$(basename "$d")"); done
 else
-  stacks=$(grep -oE '^terraform/stacks/[^/]+' <<<"$changed" | cut -d/ -f3 | sort -u | while read -r s; do
-    ls "terraform/stacks/$s/"*.tf >/dev/null 2>&1 && echo "$s"
-  done || true)
+  while IFS= read -r s; do
+    [ -n "$s" ] && candidates+=("$s")
+  done < <(grep -oE '^terraform/stacks/[^/]+' <<<"$changed" | cut -d/ -f3 | sort -u || true)
 fi
 
-printf 'stacks=%s\n' "$(printf '%s\n' $stacks | sort | python3 -c 'import sys,json;print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')"
+stacks=()
+for s in "${candidates[@]+"${candidates[@]}"}"; do
+  if has_tf "$s"; then stacks+=("$s"); fi
+done
+
+printf '%s\n' "${stacks[@]+"${stacks[@]}"}" | sort | python3 -c 'import sys,json;print("stacks="+json.dumps([l.strip() for l in sys.stdin if l.strip()]))'

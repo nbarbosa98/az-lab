@@ -86,5 +86,5 @@ bootstrap grants it to whoever ran it.
 
 - One phase: run the `terraform-destroy` workflow with the stack name (not allowed for
   `00-guardrails`).
-- Everything: destroy stacks from the highest number down, then remove the delete lock and
-  run `terraform destroy` in `bootstrap`.
+- Everything: destroy stacks from the highest number down, then, in `bootstrap`, remove the
+  `prevent_destroy` lifecycle blocks and the delete lock and run `terraform destroy`.
