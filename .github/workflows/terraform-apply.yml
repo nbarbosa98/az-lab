@@ -57,7 +57,7 @@ jobs:
   apply:
     name: apply ${{ matrix.stack }}
     needs: detect
-    if: needs.detect.outputs.stacks != '[]'
+    if: needs.detect.outputs.stacks != '[]' && vars.AZURE_CLIENT_ID_APPLY != ''
     runs-on: ubuntu-latest
     environment: lab
     strategy:

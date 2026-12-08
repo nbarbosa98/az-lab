@@ -73,7 +73,8 @@ jobs:
   plan:
     name: plan ${{ matrix.stack }}
     needs: [detect, static]
-    if: needs.detect.outputs.stacks != '[]' && github.event.pull_request.head.repo.full_name == github.repository
+    # Skipped until the bootstrap outputs are set as repository variables (docs/setup.md).
+    if: needs.detect.outputs.stacks != '[]' && vars.AZURE_CLIENT_ID_PLAN != '' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
