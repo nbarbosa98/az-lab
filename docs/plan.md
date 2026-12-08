@@ -60,9 +60,9 @@ before deploying anything billed per hour.
   Owner, User Access Administrator or RBAC Administrator.
 
 ### 2. Networking (`02-network`)
-- Hub VNet and two spokes (e.g. `swe`, `ai`), peering, NSGs with flow logs.
+- Hub VNet and two spokes (e.g. `swe`, `ai`), peering, NSGs and VNet flow logs (NSG flow logs are being retired).
 - Private DNS zones linked to the hub.
-- Bastion (Developer SKU first), Azure Firewall Basic with a route table, deployed and
+- Bastion (Developer SKU if offered in West Europe), Azure Firewall Basic with a route table, deployed and
   destroyed in one session.
 - Private Endpoints for storage and SQL from phase 3.
 
