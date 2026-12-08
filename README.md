@@ -46,7 +46,8 @@ docs/                   plan, setup, conventions, architecture, agent rules
 
 Follow [docs/setup.md](docs/setup.md): run the bootstrap once, copy its outputs into
 GitHub variables, create the `lab` environment, then open a PR that touches
-`00-guardrails` to see the pipeline work end to end.
+`00-guardrails` to see the pipeline work end to end. Then prove the agent and guardrails
+with [docs/agent-smoke-test.md](docs/agent-smoke-test.md).
 
 ## How the agent fits in
 
