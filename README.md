@@ -1,52 +1,56 @@
 # az-lab
-Azure lab infrastructure
 
-This repository holds the lab's infrastructure code and the documentation of the lab's
-Azure and Microsoft 365 design.
+A hands-on Azure lab, built entirely with **Terraform** and deployed through
+**GitHub Actions with OIDC** (no stored cloud secrets). It models a small IT
+organisation with several teams sharing one Azure subscription, and grows in
+phases from cost guardrails to containers.
 
-This is a Azure lab infrastructure created to simulate an IT multi-team envrionment where IT Ops manages the subscription as an owner.
+Target path: **AZ-104 (Azure Administrator) → AZ-400 (DevOps Engineer)**.
 
-Team structure:
-- IT Operations (itops) - Platform admin team
-- Artificial Intelligence (ai)
-- Software Engineering (swe)
-- Security (sec)
-- DevOps (devops)
-- Multi team (common): [shared resources]
-
-Azure RBAC table:
-| Team   | Subscription | Shared      | Own Resource Group | Other Teams |
-| ------ | ------------ | ------      | ------------------ | ----------- |
-| IT Ops | owner        | owner       | owner              | owner       |
-| AI     | reader       | contributor | owner              | reader      |
-| SWE    | reader       | contributor | owner              | reader      |
-| DevOps | contributor  | contributor | owner              | contributor |
-| Sec    | contributor  | contributor | owner              | contributor |
-
-
-Tagging:
-- team (team)
-- envrionment (env)
-- project (proj)
-
-## How the docs are produced
-
-An automated cloud administration team (Claude Code skills that use Azure and Microsoft 365
-MCP servers) does the work in the lab. At the end of every run it opens one pull request
-here that:
-
-- updates the affected pages under `docs/`, and
-- adds one run record under `runs/`.
-
-Docs change only through those pull requests. The rules are in [docs/README.md](docs/README.md).
-
-## Link map
-
-| Path | What it holds |
+| | |
 | --- | --- |
-| [infra/](infra/README.md) | Bicep code for the lab infrastructure |
-| [docs/README.md](docs/README.md) | Documentation conventions |
-| [docs/azure/](docs/azure/README.md) | Azure: overall design and landing zone target |
-| [docs/m365/](docs/m365/README.md) | Microsoft 365: one overall design per platform |
-| [runs/](runs/README.md) | Run records, one per run, and the template |
-| [.github/pull_request_template.md](.github/pull_request_template.md) | Checklist for a run pull request |
+| Cloud | Azure only, one Pay-As-You-Go subscription |
+| Region | West Europe (`westeurope`, short code `weu`) |
+| IaC | Terraform `~> 1.17`, azurerm `~> 5.16`, azuread `~> 3.10` |
+| State | Azure Storage, Entra ID auth, one state file per stack |
+| CI/CD | PR: fmt, tflint, checkov, plan comment. Main: apply after manual approval |
+| Budget | €50/month with alerts at €10, €25, €50 and a forecast alert |
+
+## Phases
+
+| # | Stack | What you learn | Status |
+| --- | --- | --- | --- |
+| 0 | [`00-guardrails`](terraform/stacks/00-guardrails) | Budgets, Azure Policy (regions, tags, VM sizes), sandbox for the agent | Code ready, not deployed |
+| 1 | [`01-identity`](terraform/stacks/01-identity) | Entra groups per team, RBAC at several scopes, management groups, PIM | Planned |
+| 2 | [`02-network`](terraform/stacks/02-network) | Hub-and-spoke, NSGs, private DNS, Bastion, Firewall (briefly), Private Endpoints | Planned |
+| 3 | [`03-compute-storage`](terraform/stacks/03-compute-storage) | VMSS + Load Balancer, App Service slots, Storage lifecycle, Key Vault + managed identity, Azure SQL | Planned |
+| 4 | [`04-operations`](terraform/stacks/04-operations) | Log Analytics + KQL, alerts, Backup, break-and-fix drills | Planned |
+| 5 | [`05-containers`](terraform/stacks/05-containers) | ACR, Container Apps, AKS (briefly), app CI/CD | Planned |
+| 6 | [`06-devops-maturity`](terraform/stacks/06-devops-maturity) | Versioned modules, `terraform test`, drift detection, policy as code | Planned |
+
+The full plan, with the reasoning behind each decision, is in [docs/plan.md](docs/plan.md).
+
+## Repository layout
+
+```
+terraform/
+  bootstrap/            one-off, run locally: state storage + GitHub OIDC identities
+  stacks/NN-<phase>/    one root module and one state file per phase
+  modules/              reusable modules shared by stacks
+.github/workflows/      terraform-ci (PR), terraform-apply (main), terraform-destroy (manual)
+scripts/                helper scripts used by the workflows
+docs/                   plan, setup, conventions, architecture, agent rules
+```
+
+## Getting started
+
+Follow [docs/setup.md](docs/setup.md): run the bootstrap once, copy its outputs into
+GitHub variables, create the `lab` environment, then open a PR that touches
+`00-guardrails` to see the pipeline work end to end.
+
+## How the agent fits in
+
+An Azure agent with an Azure MCP server helps review, explain and troubleshoot. It has
+read access to the subscription and write access only to a sandbox resource group.
+Everything that should last goes through a Terraform pull request. See
+[docs/agent-and-mcp.md](docs/agent-and-mcp.md).

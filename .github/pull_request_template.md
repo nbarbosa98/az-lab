@@ -1,19 +1,16 @@
-## Run
+## What changes
 
-- Run ID:
-- Run record: `runs/YYYY-MM-DD-<run-id>.md`
-- Platforms:
+<!-- Which stack/phase, and what resources are added, changed or destroyed. -->
 
-## Summary
+## Why
 
-What changed, in a few lines.
+<!-- The skill or exam objective this covers (AZ-104 / AZ-400). -->
 
 ## Checklist
 
-- [ ] Overall design diagrams updated in place, not appended
-- [ ] Each changed page names this run in its "Last changed by run" line
-- [ ] No personal data (names, UPNs, emails), tenant or subscription IDs, object GUIDs of people, real IP addresses, secrets, keys or tokens
-- [ ] Run record added under `runs/` from the template
-- [ ] All relative links are valid
-- [ ] Mermaid renders on GitHub (checked in the pull request preview)
-- [ ] Nothing changed outside `docs/` and `runs/`, unless the run changed infrastructure code
+- [ ] `terraform fmt` and `terraform validate` pass locally
+- [ ] Plan reviewed in the PR comment; no unexpected destroys
+- [ ] New resources carry the required tags and live in the phase's resource group
+- [ ] Any VM has an auto-shutdown schedule; any expensive resource has a teardown note
+- [ ] No secrets, emails or tfvars committed
+- [ ] Docs / diagram updated if the architecture changed

@@ -1,0 +1,55 @@
+name: terraform-destroy
+
+# Teardown guardrail: destroy one stack on demand (e.g. Azure Firewall or AKS
+# at the end of a study session). Requires approval in the `lab` environment.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: "Stack folder to destroy, e.g. 02-network"
+        required: true
+        type: string
+      confirm:
+        description: "Type the stack name again to confirm"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ARM_USE_OIDC: "true"
+  ARM_USE_AZUREAD: "true"
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_APPLY }}
+
+jobs:
+  destroy:
+    name: destroy ${{ inputs.stack }}
+    if: inputs.stack == inputs.confirm && inputs.stack != '00-guardrails'
+    runs-on: ubuntu-latest
+    environment: lab
+    defaults:
+      run:
+        working-directory: terraform/stacks/${{ inputs.stack }}
+    env:
+      TF_VAR_budget_contact_emails: ${{ vars.BUDGET_CONTACT_EMAILS }}
+      TF_VAR_agent_principal_id: ${{ vars.AGENT_PRINCIPAL_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17"
+          terraform_wrapper: false
+      - run: terraform init -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+      - run: terraform plan -destroy -lock-timeout=5m -out=tfplan
+      - run: terraform apply -lock-timeout=5m tfplan

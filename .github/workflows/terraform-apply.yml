@@ -1,0 +1,82 @@
+name: terraform-apply
+
+# Applies changed stacks after merge to main. Every job runs in the `lab`
+# GitHub environment, which requires your manual approval and is the only
+# place the apply identity's federated credential trusts.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "terraform/stacks/**"
+      - "terraform/modules/**"
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: "Stack folder to apply, e.g. 00-guardrails"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ARM_USE_OIDC: "true"
+  ARM_USE_AZUREAD: "true"
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_APPLY }}
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      stacks: ${{ steps.changed.outputs.stacks }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: changed
+        env:
+          INPUT_STACK: ${{ inputs.stack }}
+        run: |
+          if [ -n "$INPUT_STACK" ]; then
+            test -d "terraform/stacks/$INPUT_STACK" || { echo "::error::No stack $INPUT_STACK"; exit 1; }
+            echo "stacks=[\"$INPUT_STACK\"]" >> "$GITHUB_OUTPUT"
+          else
+            ./scripts/changed-stacks.sh HEAD~1 HEAD >> "$GITHUB_OUTPUT"
+          fi
+
+  apply:
+    name: apply ${{ matrix.stack }}
+    needs: detect
+    if: needs.detect.outputs.stacks != '[]'
+    runs-on: ubuntu-latest
+    environment: lab
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        stack: ${{ fromJson(needs.detect.outputs.stacks) }}
+    defaults:
+      run:
+        working-directory: terraform/stacks/${{ matrix.stack }}
+    env:
+      TF_VAR_budget_contact_emails: ${{ vars.BUDGET_CONTACT_EMAILS }}
+      TF_VAR_agent_principal_id: ${{ vars.AGENT_PRINCIPAL_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17"
+          terraform_wrapper: false
+      - run: terraform init -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+      - run: terraform plan -lock-timeout=5m -out=tfplan
+      - run: terraform apply -lock-timeout=5m tfplan

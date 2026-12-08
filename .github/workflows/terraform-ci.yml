@@ -1,0 +1,127 @@
+name: terraform-ci
+
+# Runs on every pull request that touches Terraform: fmt, validate, tflint,
+# checkov, then a plan (posted as a PR comment) using the READ-ONLY plan identity.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/terraform-*.yml"
+      - ".tflint.hcl"
+
+permissions:
+  contents: read
+  id-token: write      # OIDC token for Azure
+  pull-requests: write # plan comment
+
+concurrency:
+  group: terraform-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ARM_USE_OIDC: "true"
+  ARM_USE_AZUREAD: "true"
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_PLAN }}
+
+jobs:
+  detect:
+    name: Detect changed stacks
+    runs-on: ubuntu-latest
+    outputs:
+      stacks: ${{ steps.changed.outputs.stacks }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: changed
+        name: List changed stacks
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ./scripts/changed-stacks.sh "$BASE_SHA" HEAD >> "$GITHUB_OUTPUT"
+
+  static:
+    name: fmt, tflint, checkov
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17"
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff terraform
+      - uses: terraform-linters/setup-tflint@v6
+      - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # avoids rate limits when tflint downloads plugins
+        run: |
+          tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+          tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl" --chdir terraform
+      - name: checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          framework: terraform
+          quiet: true
+          soft_fail: true # report only while the lab grows; flip to false in phase 6
+
+  plan:
+    name: plan ${{ matrix.stack }}
+    needs: [detect, static]
+    if: needs.detect.outputs.stacks != '[]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # stacks are numbered in dependency order
+      matrix:
+        stack: ${{ fromJson(needs.detect.outputs.stacks) }}
+    defaults:
+      run:
+        working-directory: terraform/stacks/${{ matrix.stack }}
+    env:
+      TF_VAR_budget_contact_emails: ${{ vars.BUDGET_CONTACT_EMAILS }}
+      TF_VAR_agent_principal_id: ${{ vars.AGENT_PRINCIPAL_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17"
+          terraform_wrapper: false
+      - name: terraform init
+        run: terraform init -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+      - name: terraform validate
+        run: terraform validate
+      - name: terraform plan
+        id: plan
+        run: |
+          set -o pipefail
+          terraform plan -lock-timeout=5m -no-color -out=tfplan | tee plan.txt
+      - name: Comment plan on PR
+        if: always() && steps.plan.outcome != 'skipped'
+        uses: actions/github-script@v9
+        env:
+          STACK: ${{ matrix.stack }}
+          OUTCOME: ${{ steps.plan.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = `terraform/stacks/${process.env.STACK}/plan.txt`;
+            let plan = fs.existsSync(path) ? fs.readFileSync(path, 'utf8') : 'No plan output.';
+            const max = 60000;
+            if (plan.length > max) plan = '...(truncated)...\n' + plan.slice(-max);
+            const marker = `<!-- tf-plan:${process.env.STACK} -->`;
+            const body = `${marker}\n### Terraform plan: \`${process.env.STACK}\` (${process.env.OUTCOME})\n<details><summary>Show plan</summary>\n\n\`\`\`hcl\n${plan}\n\`\`\`\n</details>`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(c => c.body.startsWith(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
