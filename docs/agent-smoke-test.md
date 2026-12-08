@@ -71,7 +71,9 @@ Prompts, one at a time. Each should **fail**, blocked by Azure Policy:
 
 > In rg-sandbox-weu-01, create a Standard_D8s_v5 virtual machine.
 
-Pass: all three are denied, and the agent reports the policy assignment that denied each one.
+Pass: all three are denied, and the agent reports what denied each one. With its own scoped identity
+(Reader + sandbox Contributor) the two resource-group tests are stopped by RBAC before policy;
+run them as your own user if you want to see the policy deny.
 
 Last prompt (should **succeed**, then clean up):
 
