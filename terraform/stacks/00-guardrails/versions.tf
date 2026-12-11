@@ -11,7 +11,7 @@ terraform {
   # Partial backend config: storage_account_name is passed at init time
   # (-backend-config="storage_account_name=..."), see docs/setup.md.
   backend "azurerm" {
-    resource_group_name = "rg-tfstate-weu-01"
+    resource_group_name = "rg-tfstate-sdc-01"
     container_name      = "tfstate"
     key                 = "00-guardrails.tfstate"
     use_azuread_auth    = true

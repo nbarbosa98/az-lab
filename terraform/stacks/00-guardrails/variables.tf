@@ -1,13 +1,13 @@
 variable "location" {
   description = "Default region for lab resources."
   type        = string
-  default     = "westeurope"
+  default     = "swedencentral"
 }
 
 variable "allowed_locations" {
   description = "Regions Azure Policy allows. 'global' is needed for some global resources such as DNS zones."
   type        = list(string)
-  default     = ["westeurope", "global"]
+  default     = ["swedencentral", "global"]
 }
 
 variable "owner" {
@@ -43,9 +43,9 @@ variable "budget_start_date" {
 variable "allowed_vm_skus" {
   description = "VM sizes the lab may deploy. Keeps an agent or a typo from launching something expensive."
   type        = list(string)
+  # Sweden Central offers no B-series v1 (B1s, B2s...) to this subscription; v2 sizes are the cheapest.
   default = [
-    "Standard_B1s", "Standard_B1ms", "Standard_B2s", "Standard_B2ms",
-    "Standard_B2ats_v2", "Standard_B2als_v2", "Standard_B2as_v2",
+    "Standard_B2ats_v2", "Standard_B2als_v2", "Standard_B2as_v2", "Standard_B2s_v2",
     "Standard_D2s_v5", "Standard_D2as_v5",
   ]
 }

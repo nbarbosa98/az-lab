@@ -1,0 +1,96 @@
+name: drift-detection
+
+# Nightly: plan every stack on main with the READ-ONLY plan identity. A non-empty plan
+# means Azure no longer matches the code: the job opens (or updates) one issue per stack.
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # 03:17 UTC, off the top of the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+
+concurrency:
+  group: drift-detection
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ARM_USE_OIDC: "true"
+  ARM_USE_AZUREAD: "true"
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_PLAN }}
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    if: vars.AZURE_CLIENT_ID_PLAN != ''
+    outputs:
+      stacks: ${{ steps.list.outputs.stacks }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        run: |
+          stacks=$(for d in terraform/stacks/*/; do compgen -G "$d*.tf" >/dev/null && basename "$d"; done | python3 -c 'import sys,json;print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')
+          echo "stacks=$stacks" >> "$GITHUB_OUTPUT"
+
+  drift:
+    name: drift ${{ matrix.stack }}
+    needs: list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        stack: ${{ fromJson(needs.list.outputs.stacks) }}
+    defaults:
+      run:
+        working-directory: terraform/stacks/${{ matrix.stack }}
+    env:
+      TF_VAR_budget_contact_emails: ${{ vars.BUDGET_CONTACT_EMAILS }}
+      TF_VAR_agent_principal_id: ${{ vars.AGENT_PRINCIPAL_ID }}
+      TF_VAR_admin_ssh_public_key: ${{ vars.ADMIN_SSH_PUBLIC_KEY }}
+      TF_VAR_group_members: ${{ vars.GROUP_MEMBERS || '{}' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17"
+          terraform_wrapper: false
+      - run: terraform init -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+      - name: terraform plan -detailed-exitcode
+        id: plan
+        run: |
+          set +e
+          terraform plan -lock=false -no-color -detailed-exitcode > plan.txt 2>&1
+          code=$?
+          set -e
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          tail -n 40 plan.txt
+          # 0 = no changes, 2 = drift; anything else is a real failure
+          [ "$code" -eq 0 ] || [ "$code" -eq 2 ]
+      - name: Open or update drift issue
+        if: steps.plan.outputs.exitcode == '2'
+        uses: actions/github-script@v9
+        env:
+          STACK: ${{ matrix.stack }}
+        with:
+          script: |
+            const fs = require('fs');
+            let plan = fs.readFileSync(`terraform/stacks/${process.env.STACK}/plan.txt`, 'utf8');
+            if (plan.length > 60000) plan = '...(truncated)...\n' + plan.slice(-60000);
+            const title = `Drift detected: ${process.env.STACK}`;
+            const body = `Nightly plan for \`${process.env.STACK}\` is not empty (run ${context.runId}).\n\n<details><summary>Plan</summary>\n\n\`\`\`hcl\n${plan}\n\`\`\`\n</details>\n\nFix: revert the manual change, or codify it in a PR.`;
+            const { owner, repo } = context.repo;
+            const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', labels: 'drift' });
+            const existing = open.find(i => i.title === title);
+            if (existing) {
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, body });
+            } else {
+              await github.rest.issues.create({ owner, repo, title, body, labels: ['drift'] });
+            }

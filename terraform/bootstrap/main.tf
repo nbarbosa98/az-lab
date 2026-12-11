@@ -3,7 +3,7 @@ data "azurerm_client_config" "current" {}
 data "azurerm_subscription" "current" {}
 
 locals {
-  region_code = "weu"
+  region_code = "sdc" # Sweden Central (westeurope is closed to new subscriptions)
   tags = {
     team         = "itops"
     env          = "lab"
@@ -75,6 +75,20 @@ resource "azurerm_storage_container" "tfstate" {
   }
 }
 
+# Bootstrap's own state lives in a separate container that the pipeline identities
+# cannot read or write (their roles are scoped to the `tfstate` container only).
+resource "azurerm_storage_container" "bootstrap" {
+  name                  = "tfstate-bootstrap"
+  storage_account_id    = azurerm_storage_account.tfstate.id
+  container_access_type = "private"
+
+  depends_on = [azurerm_role_assignment.runner_blob]
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 resource "azurerm_role_assignment" "runner_blob" {
   scope                = azurerm_storage_account.tfstate.id
   role_definition_name = "Storage Blob Data Contributor"
@@ -111,8 +125,10 @@ locals {
     apply = {
       display_name = "app-azlab-github-apply"
       # Only jobs that run in the protected GitHub environment (manual approval).
-      subject     = "${local.github_subject_prefix}:environment:${var.github_apply_environment}"
-      graph_roles = ["Group.ReadWrite.All", "User.Read.All", "Application.Read.All"]
+      subject = "${local.github_subject_prefix}:environment:${var.github_apply_environment}"
+      # Group.Create (not Group.ReadWrite.All): the app can only manage groups it owns, so it
+      # cannot add itself to a group that holds a privileged Azure role.
+      graph_roles = ["Group.Create", "Group.Read.All", "User.Read.All", "Application.Read.All"]
     }
   }
 
@@ -147,6 +163,16 @@ resource "azuread_application_federated_identity_credential" "github" {
   audiences      = ["api://AzureADTokenExchange"]
   issuer         = "https://token.actions.githubusercontent.com"
   subject        = each.value.subject
+}
+
+# Nightly drift detection (06-devops-maturity) runs on main with the read-only plan identity.
+resource "azuread_application_federated_identity_credential" "plan_main" {
+  application_id = azuread_application.github["plan"].id
+  display_name   = "github-${var.github_repo}-plan-main"
+  description    = "GitHub Actions OIDC for ${local.github_subject_prefix} on main (drift detection)"
+  audiences      = ["api://AzureADTokenExchange"]
+  issuer         = "https://token.actions.githubusercontent.com"
+  subject        = "${local.github_subject_prefix}:ref:refs/heads/main"
 }
 
 # Microsoft Graph application permissions, granted with admin consent.
@@ -220,4 +246,37 @@ resource "azurerm_role_assignment" "apply_state" {
   scope                = azurerm_storage_container.tfstate.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = azuread_service_principal.github["apply"].object_id
+}
+
+# ---------------------------------------------------------------------------
+# Custom role for 01-identity. Defined here because only an Owner can write role
+# definitions: giving the apply identity roleDefinitions/write would let it create a
+# role with Microsoft.Authorization/* and bypass the condition above.
+# ---------------------------------------------------------------------------
+
+resource "azurerm_role_definition" "vm_operator" {
+  name        = "Lab VM Operator"
+  scope       = data.azurerm_subscription.current.id
+  description = "Start, stop, restart and deallocate VMs and scale sets; read their network. No create or delete."
+
+  permissions {
+    actions = [
+      "Microsoft.Compute/virtualMachines/read",
+      "Microsoft.Compute/virtualMachines/start/action",
+      "Microsoft.Compute/virtualMachines/powerOff/action",
+      "Microsoft.Compute/virtualMachines/restart/action",
+      "Microsoft.Compute/virtualMachines/deallocate/action",
+      "Microsoft.Compute/virtualMachineScaleSets/read",
+      "Microsoft.Compute/virtualMachineScaleSets/start/action",
+      "Microsoft.Compute/virtualMachineScaleSets/powerOff/action",
+      "Microsoft.Compute/virtualMachineScaleSets/restart/action",
+      "Microsoft.Compute/virtualMachineScaleSets/deallocate/action",
+      "Microsoft.Compute/virtualMachineScaleSets/virtualMachines/read",
+      "Microsoft.Network/networkInterfaces/read",
+      "Microsoft.Network/publicIPAddresses/read",
+      "Microsoft.Resources/subscriptions/resourceGroups/read",
+    ]
+  }
+
+  assignable_scopes = [data.azurerm_subscription.current.id]
 }
