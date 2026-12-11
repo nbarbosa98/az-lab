@@ -5,36 +5,66 @@ purpose: these steps create the identities that the automation uses.
 
 ## Prerequisites
 
-- Terraform `1.17.x`, Azure CLI, and `az login` to the lab tenant.
-- On the subscription: **Owner** (to create role assignments and the delete lock).
-- In Entra ID: **Privileged Role Administrator** or **Global Administrator** (to grant
-  the Microsoft Graph permissions used by the pipeline identities).
+- Terraform `1.17.x`, Azure CLI, and `az login --tenant <tenant-id>` to the lab tenant
+  (the `--tenant` flag matters: without it the CLI never triggers the MFA that Azure
+  Resource Manager requires, and fails with `AADSTS50076`).
+- On the subscription: **Owner** (role assignments, delete lock, custom role).
+- In Entra ID: **Privileged Role Administrator** or **Global Administrator** (admin consent
+  for the pipeline identities' Microsoft Graph permissions).
 
 ## 1. Bootstrap (local, once)
 
 ```bash
-az login --tenant <tenant-id>
+az login --tenant <tenant-id> --use-device-code
 az account set --subscription <lab-subscription-id>
 export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
 
 cd terraform/bootstrap
 terraform init
-terraform apply
+terraform plan -out=tfplan     # review: no subscription-scope surprises
+terraform apply tfplan
 terraform output
 ```
 
-This creates `rg-tfstate-weu-01`, a storage account with versioning, soft delete and a
-delete lock, and two app registrations with federated credentials:
+This creates `rg-tfstate-sdc-01`, a storage account with versioning, soft delete and a
+delete lock, the custom role `Lab VM Operator`, and two app registrations with federated
+credentials:
 
-| Identity | Trusted GitHub subject | Azure roles |
-| --- | --- | --- |
-| `app-azlab-github-plan` | `repo:nbarbosa98/az-lab:pull_request` | Reader (subscription), Storage Blob Data Contributor (state) |
-| `app-azlab-github-apply` | `repo:nbarbosa98/az-lab:environment:lab` | Contributor, Resource Policy Contributor, RBAC Administrator that cannot grant Owner / UAA / RBAC Admin, Storage Blob Data Contributor (state) |
+| Identity | Trusted GitHub subjects | Azure roles | Graph |
+| --- | --- | --- | --- |
+| `app-azlab-github-plan` | `repo:nbarbosa98/az-lab:pull_request`, `repo:nbarbosa98/az-lab:ref:refs/heads/main` | Reader (subscription), Storage Blob Data Contributor (`tfstate` container) | Group.Read.All, User.Read.All, Application.Read.All |
+| `app-azlab-github-apply` | `repo:nbarbosa98/az-lab:environment:lab` | Contributor, Resource Policy Contributor, RBAC Administrator that cannot grant Owner / UAA / RBAC Admin (subscription), Storage Blob Data Contributor (`tfstate` container) | Group.Create, Group.Read.All, User.Read.All, Application.Read.All |
 
-The bootstrap state stays local in `terraform/bootstrap/terraform.tfstate` (ignored by
-git). Keep a private backup of it, or migrate it into the new backend by adding a
-`backend "azurerm"` block with key `bootstrap.tfstate` and running
-`terraform init -migrate-state`.
+Why `Group.Create` and not `Group.ReadWrite.All`: with ReadWrite.All the apply identity could
+add itself to any group that holds a privileged Azure role and so bypass the ABAC condition.
+With Group.Create it manages only the groups it created (and owns).
+
+### Bootstrap state
+
+Bootstrap starts with local state, because it creates the backend. Move it into its own
+container right after the first apply, so the pipeline identities (scoped to `tfstate`)
+cannot read or overwrite it:
+
+```bash
+cd terraform/bootstrap
+cat > backend.tf <<'HCL'
+terraform {
+  backend "azurerm" {
+    resource_group_name = "rg-tfstate-sdc-01"
+    container_name      = "tfstate-bootstrap"
+    key                 = "bootstrap.tfstate"
+    use_azuread_auth    = true
+  }
+}
+HCL
+terraform init -migrate-state -backend-config="storage_account_name=$(terraform output -raw TFSTATE_STORAGE_ACCOUNT)"
+terraform plan   # must say: No changes
+rm terraform.tfstate terraform.tfstate.backup
+```
+
+If `init` fails with 403, your new Storage Blob Data Contributor role has not propagated
+yet: wait a few minutes and retry. To rebuild everything from scratch later, delete
+`backend.tf` first (the backend does not exist yet at that point).
 
 ## 2. GitHub repository variables
 
@@ -47,8 +77,12 @@ Settings → Secrets and variables → Actions → **Variables** (none of these 
 | `AZURE_CLIENT_ID_PLAN` | bootstrap output |
 | `AZURE_CLIENT_ID_APPLY` | bootstrap output |
 | `TFSTATE_STORAGE_ACCOUNT` | bootstrap output |
-| `BUDGET_CONTACT_EMAILS` | JSON list, e.g. `["you@example.com"]` |
-| `AGENT_PRINCIPAL_ID` | object ID of the agent's identity (optional; leave unset until you have one) |
+| `BUDGET_CONTACT_EMAILS` | JSON list, e.g. `["you@example.com"]` (budget and 04-operations alerts) |
+| `ADMIN_SSH_PUBLIC_KEY` | Optional. OpenSSH **public** key for 03-compute-storage VMs |
+| `GROUP_MEMBERS` | Optional. JSON map of Entra object IDs per team, e.g. `{"itops":["<your-object-id>"]}` |
+| `AGENT_PRINCIPAL_ID` | Optional. Object ID of the agent's identity |
+
+Get your own object ID with `az ad signed-in-user show --query id -o tsv`.
 
 ## 3. GitHub environment `lab`
 
@@ -66,10 +100,28 @@ Settings → Branches → add a rule (or ruleset) for `main`:
 - Require status checks: `fmt, tflint, checkov`, and `plan 00-guardrails` once it has run.
 - Block force pushes and deletions.
 
-## 5. First run
+Also create the label `drift` (Issues → Labels) for the nightly drift-detection workflow.
 
-Open a PR that changes something small in `terraform/stacks/00-guardrails`, check the plan
-comment, merge, and approve the `lab` deployment.
+## 5. Applying the phases
+
+Merging to `main` runs `terraform-apply` for every changed stack, one at a time, in number
+order. Each stack is a separate job that waits for your approval in `lab`, so approve them
+one by one and read each job's plan output before approving the next.
+
+Order and dependencies:
+
+| Stack | Needs |
+| --- | --- |
+| 00-guardrails | bootstrap |
+| 01-identity | bootstrap (custom role) |
+| 02-network | 01 |
+| 03-compute-storage | 01, 02 |
+| 04-operations | none (optional features need 03) |
+| 05-containers | 01, 04 |
+| 06-devops-maturity | none |
+
+Until the earlier stacks exist, PR plans for later stacks fail on missing data sources
+(for example `rg-swe-sdc-01 not found`). That is expected on the first rollout.
 
 ## Running a stack locally
 
@@ -85,6 +137,6 @@ bootstrap grants it to whoever ran it.
 ## Teardown
 
 - One phase: run the `terraform-destroy` workflow with the stack name (not allowed for
-  `00-guardrails`).
+  `00-guardrails`). Destroy in reverse order: 05 before 04, 03 before 02, 02 before 01.
 - Everything: destroy stacks from the highest number down, then, in `bootstrap`, remove the
   `prevent_destroy` lifecycle blocks and the delete lock and run `terraform destroy`.

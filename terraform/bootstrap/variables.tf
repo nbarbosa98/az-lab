@@ -1,7 +1,7 @@
 variable "location" {
   description = "Azure region for the state backend."
   type        = string
-  default     = "westeurope"
+  default     = "swedencentral"
 }
 
 variable "github_owner" {
