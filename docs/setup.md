@@ -80,7 +80,7 @@ Settings → Secrets and variables → Actions → **Variables** (none of these 
 | `BUDGET_CONTACT_EMAILS` | JSON list, e.g. `["you@example.com"]` (budget and 04-operations alerts) |
 | `ADMIN_SSH_PUBLIC_KEY` | Optional. OpenSSH **public** key for 03-compute-storage VMs |
 | `GROUP_MEMBERS` | Optional. JSON map of Entra object IDs per team, e.g. `{"itops":["<your-object-id>"]}` |
-| `AGENT_PRINCIPAL_ID` | Optional. Object ID of the agent's identity |
+| `AGENT_PRINCIPAL_ID` | Optional. Object ID of a single, separate agent identity (Reader + sandbox Contributor). Leave unset when you use `/azure-setup`, which gives each MCP server its own identity and role ([agent-and-mcp.md](agent-and-mcp.md)) |
 
 Get your own object ID with `az ad signed-in-user show --query id -o tsv`.
 
