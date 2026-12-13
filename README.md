@@ -10,23 +10,26 @@ Target path: **AZ-104 (Azure Administrator) → AZ-400 (DevOps Engineer)**.
 | | |
 | --- | --- |
 | Cloud | Azure only, one Pay-As-You-Go subscription |
-| Region | West Europe (`westeurope`, short code `weu`) |
+| Region | Sweden Central (`swedencentral`, short code `sdc`) |
 | IaC | Terraform `~> 1.17`, azurerm `~> 5.16`, azuread `~> 3.10` |
 | State | Azure Storage, Entra ID auth, one state file per stack |
 | CI/CD | PR: fmt, tflint, checkov, plan comment. Main: apply after manual approval |
-| Budget | €50/month with alerts at €10, €25, €50 and a forecast alert |
+| Budget | €50/month with alerts at €10, €25, €50 and a forecast alert. Defaults cost ~€15/month: see [docs/cost.md](docs/cost.md) |
 
 ## Phases
 
 | # | Stack | What you learn | Status |
 | --- | --- | --- | --- |
-| 0 | [`00-guardrails`](terraform/stacks/00-guardrails) | Budgets, Azure Policy (regions, tags, VM sizes), sandbox for the agent | Code ready, not deployed |
-| 1 | [`01-identity`](terraform/stacks/01-identity) | Entra groups per team, RBAC at several scopes, management groups, PIM | Planned |
-| 2 | [`02-network`](terraform/stacks/02-network) | Hub-and-spoke, NSGs, private DNS, Bastion, Firewall (briefly), Private Endpoints | Planned |
-| 3 | [`03-compute-storage`](terraform/stacks/03-compute-storage) | VMSS + Load Balancer, App Service slots, Storage lifecycle, Key Vault + managed identity, Azure SQL | Planned |
-| 4 | [`04-operations`](terraform/stacks/04-operations) | Log Analytics + KQL, alerts, Backup, break-and-fix drills | Planned |
-| 5 | [`05-containers`](terraform/stacks/05-containers) | ACR, Container Apps, AKS (briefly), app CI/CD | Planned |
-| 6 | [`06-devops-maturity`](terraform/stacks/06-devops-maturity) | Versioned modules, `terraform test`, drift detection, policy as code | Planned |
+| 0 | [`00-guardrails`](terraform/stacks/00-guardrails) | Budgets, Azure Policy (regions, tags, VM sizes), sandbox for the agent | Code ready |
+| 1 | [`01-identity`](terraform/stacks/01-identity) | Entra groups per team, RBAC at several scopes, custom role, management groups (optional), PIM design | Code ready |
+| 2 | [`02-network`](terraform/stacks/02-network) | Hub-and-spoke, NSGs, VNet flow logs, private DNS, Bastion and Firewall (session toggles) | Code ready |
+| 3 | [`03-compute-storage`](terraform/stacks/03-compute-storage) | VMSS + Load Balancer, App Service + slots, Storage lifecycle, Key Vault + managed identity, Azure SQL, Private Endpoints | Code ready |
+| 4 | [`04-operations`](terraform/stacks/04-operations) | Log Analytics + KQL, DINE diagnostics policies, alerts, Backup, [break-and-fix drills](docs/drills) | Code ready |
+| 5 | [`05-containers`](terraform/stacks/05-containers) | ACR, Container Apps, app CI/CD with OIDC, AKS (session toggle) | Code ready |
+| 6 | [`06-devops-maturity`](terraform/stacks/06-devops-maturity) | Versioned module + `terraform test`, nightly drift detection, custom policy initiative | Code ready |
+
+"Code ready" means validated (`fmt`, `validate`, `tflint`, mocked plans) but not yet applied.
+Live status is in each stack's README.
 
 The full plan, with the reasoning behind each decision, is in [docs/plan.md](docs/plan.md).
 
@@ -37,9 +40,11 @@ terraform/
   bootstrap/            one-off, run locally: state storage + GitHub OIDC identities
   stacks/NN-<phase>/    one root module and one state file per phase
   modules/              reusable modules shared by stacks
-.github/workflows/      terraform-ci (PR), terraform-apply (main), terraform-destroy (manual)
+.github/workflows/      terraform-ci (PR), terraform-apply (main), terraform-destroy (manual),
+                        drift-detection (nightly), app-build (apps/hello -> ACR -> Container Apps)
+apps/hello/             sample container app for phase 5
 scripts/                helper scripts used by the workflows
-docs/                   plan, setup, conventions, architecture, agent rules
+docs/                   plan, setup, cost, conventions, architecture, agent rules, drills
 ```
 
 ## Getting started

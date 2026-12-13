@@ -27,3 +27,11 @@ output "TFSTATE_STORAGE_ACCOUNT" {
 output "TFSTATE_CONTAINER" {
   value = azurerm_storage_container.tfstate.name
 }
+
+output "TFSTATE_BOOTSTRAP_CONTAINER" {
+  value = azurerm_storage_container.bootstrap.name
+}
+
+output "VM_OPERATOR_ROLE_NAME" {
+  value = azurerm_role_definition.vm_operator.name
+}

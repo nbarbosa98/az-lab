@@ -1,7 +1,7 @@
 data "azurerm_subscription" "current" {}
 
 locals {
-  region_code = "weu"
+  region_code = "sdc"
 
   tags = {
     team         = "itops"

@@ -18,7 +18,7 @@ Good uses:
 | Scope | Role |
 | --- | --- |
 | Subscription | Reader |
-| `rg-sandbox-weu-01` | Contributor |
+| `rg-sandbox-sdc-01` | Contributor |
 
 Set the agent identity's object ID as the GitHub variable `AGENT_PRINCIPAL_ID`;
 `00-guardrails` then creates both assignments.
@@ -30,9 +30,9 @@ credential only where the agent runs, never in this repo.
 
 ## Rules for the agent
 
-1. Read anything; write only in `rg-sandbox-weu-01`.
+1. Read anything; write only in `rg-sandbox-sdc-01`.
 2. Anything worth keeping becomes a Terraform change in a pull request.
 3. Tag sandbox resources with `managed-by = agent`, and delete them at the end of a session.
-4. Never create resources outside `westeurope`, or VM sizes outside the allowed list
+4. Never create resources outside `swedencentral`, or VM sizes outside the allowed list
    (Azure Policy blocks this anyway).
 5. Never write secrets, keys, emails or tenant details into the repo.

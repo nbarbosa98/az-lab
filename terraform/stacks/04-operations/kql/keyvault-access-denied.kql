@@ -1,0 +1,6 @@
+// Key Vault requests refused by RBAC (drill: remove the app's Key Vault Secrets User role).
+AzureDiagnostics
+| where TimeGenerated > ago(24h)
+| where ResourceProvider == "MICROSOFT.KEYVAULT" and httpStatusCode_d == 403
+| project TimeGenerated, Resource, OperationName, CallerIPAddress, identity_claim_oid_g = column_ifexists("identity_claim_oid_g", "")
+| order by TimeGenerated desc

@@ -1,0 +1,6 @@
+// Failed control-plane operations in the last hour, grouped by caller and operation.
+AzureActivity
+| where TimeGenerated > ago(1h)
+| where ActivityStatusValue == "Failure"
+| summarize Failures = count() by Caller, OperationNameValue, ResourceGroup
+| order by Failures desc

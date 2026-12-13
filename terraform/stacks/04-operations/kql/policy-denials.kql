@@ -1,0 +1,7 @@
+// Requests denied by Azure Policy (00-guardrails) in the last 24 hours.
+AzureActivity
+| where TimeGenerated > ago(24h)
+| where CategoryValue == "Policy" and ActivityStatusValue == "Failure"
+| extend Policy = tostring(parse_json(Properties).policies)
+| project TimeGenerated, Caller, ResourceGroup, OperationNameValue, Policy
+| order by TimeGenerated desc

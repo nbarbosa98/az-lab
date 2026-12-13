@@ -44,6 +44,8 @@ jobs:
     env:
       TF_VAR_budget_contact_emails: ${{ vars.BUDGET_CONTACT_EMAILS }}
       TF_VAR_agent_principal_id: ${{ vars.AGENT_PRINCIPAL_ID }}
+      TF_VAR_admin_ssh_public_key: ${{ vars.ADMIN_SSH_PUBLIC_KEY }}
+      TF_VAR_group_members: ${{ vars.GROUP_MEMBERS || '{}' }}
     steps:
       - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v4

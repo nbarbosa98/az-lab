@@ -1,0 +1,7 @@
+// Who granted or removed access, and where.
+AzureActivity
+| where TimeGenerated > ago(7d)
+| where OperationNameValue in~ ("Microsoft.Authorization/roleAssignments/write", "Microsoft.Authorization/roleAssignments/delete")
+| where ActivityStatusValue == "Success"
+| project TimeGenerated, Caller, OperationNameValue, ResourceGroup, Scope = tostring(parse_json(Properties).entity)
+| order by TimeGenerated desc

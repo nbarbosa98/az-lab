@@ -1,0 +1,54 @@
+name: app-build
+
+# Builds apps/hello, pushes it to the lab registry and rolls the container app to the new
+# image. Terraform (05-containers) owns the infrastructure and ignores the image field.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/hello/**"
+      - ".github/workflows/app-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: app-build
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    if: vars.AZURE_CLIENT_ID_APPLY != ''
+    environment: lab # apply identity's federated credential only trusts this environment
+    env:
+      RG: rg-devops-sdc-01
+      APP: ca-hello
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_APPLY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Find registry
+        id: acr
+        run: |
+          name=$(az acr list -g "$RG" --query "[0].name" -o tsv)
+          test -n "$name" || { echo "::error::No registry in $RG. Apply 05-containers first."; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "server=$(az acr show -n "$name" --query loginServer -o tsv)" >> "$GITHUB_OUTPUT"
+      - name: Build and push
+        run: |
+          image="${{ steps.acr.outputs.server }}/hello:${GITHUB_SHA::12}"
+          az acr login -n "${{ steps.acr.outputs.name }}"
+          docker build -t "$image" apps/hello
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Deploy to Container Apps
+        run: |
+          az containerapp update -g "$RG" -n "$APP" --image "$IMAGE" --query properties.latestRevisionName -o tsv
+          echo "URL: https://$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)"
