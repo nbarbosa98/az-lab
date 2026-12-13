@@ -26,3 +26,6 @@ backend.hcl
 .DS_Store
 .vscode/
 .idea/
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json

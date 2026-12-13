@@ -22,7 +22,7 @@ Track: AZ-104 first, then AZ-400. Phases 0 and 6 (pipeline, modules, testing) an
 | State | Azure Storage, Entra ID auth only, versioning + soft delete + delete lock | No storage keys to leak; accidental state deletion is recoverable |
 | CI/CD | GitHub Actions + OIDC federated credentials | No client secrets anywhere |
 | Identities | `plan` (Reader, PRs) and `apply` (Contributor + constrained RBAC admin, `lab` environment only) | A PR from a branch cannot change Azure. Apply needs your approval |
-| Agent access | Reader on subscription, Contributor on `rg-sandbox-sdc-01` only | The agent explores and troubleshoots; lasting changes are PRs |
+| Agent access | One service principal per MCP server (`/azure-setup`): readers, plus an `azure-resources` writer limited to listed types and an approval page per write, used only in `rg-sandbox-sdc-01` | The agent writes Terraform PRs, explores, verifies and troubleshoots; lasting changes are PRs that CI applies after approval |
 | Naming / tags | CAF-style names, tags `team`, `env`, `phase`, `owner`, `managed-by` | Enforced by Azure Policy from phase 0 |
 | Owner grants | Implemented as Contributor | The apply identity cannot grant Owner (ABAC condition); teams build but cannot grant access |
 | Custom role | Defined in bootstrap, assigned in 01 | Role definitions need Owner; giving the pipeline `roleDefinitions/write` would let it escape the ABAC condition |
@@ -100,6 +100,6 @@ before deploying anything billed per hour.
 
 1. Read the phase issue and the docs for the service.
 2. Build it by hand in the portal or CLI once if it is new to you.
-3. Write the Terraform yourself; use the agent to review, explain errors and troubleshoot.
+3. Write the Terraform yourself, or with `/azure-lab`; use the agent to review, explain errors, verify and troubleshoot.
 4. Open a PR, read the plan comment, merge, approve the apply.
 5. Update the diagram and the phase README with what you learnt.

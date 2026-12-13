@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "cloud": "azure",
+  "name": "az-lab",
+  "repo": "nbarbosa98/az-lab",
+  "region": "swedencentral",
+  "regionCode": "sdc",
+  "requiredTags": ["team", "env", "phase", "owner", "managed-by"],
+  "terraform": {
+    "requiredVersion": "~> 1.17",
+    "stacksDir": "terraform/stacks",
+    "modulesDir": "terraform/modules",
+    "bootstrapDir": "terraform/bootstrap"
+  },
+  "ci": {
+    "plan": "terraform-ci.yml",
+    "apply": "terraform-apply.yml",
+    "destroy": "terraform-destroy.yml",
+    "drift": "drift-detection.yml",
+    "approvalEnvironment": "lab"
+  },
+  "sandbox": { "name": "rg-sandbox-sdc-01" },
+  "budget": { "amount": 50, "currency": "EUR" },
+  "setup": {
+    "profile": "azlab",
+    "locations": ["swedencentral"],
+    "currency": "EUR",
+    "platforms": [
+      {
+        "platform": "azure_resources",
+        "mode": "write",
+        "resourceTypes": [
+          "Microsoft.Storage/storageAccounts",
+          "Microsoft.Network/virtualNetworks",
+          "Microsoft.Network/networkSecurityGroups",
+          "Microsoft.Network/applicationSecurityGroups",
+          "Microsoft.Network/routeTables",
+          "Microsoft.Network/networkInterfaces",
+          "Microsoft.Network/publicIPAddresses",
+          "Microsoft.Network/privateDnsZones",
+          "Microsoft.Compute/virtualMachines",
+          "Microsoft.Compute/disks",
+          "Microsoft.KeyVault/vaults",
+          "Microsoft.ManagedIdentity/userAssignedIdentities",
+          "Microsoft.Web/serverfarms",
+          "Microsoft.Web/sites",
+          "Microsoft.OperationalInsights/workspaces",
+          "Microsoft.Insights/components",
+          "Microsoft.ContainerRegistry/registries",
+          "Microsoft.App/managedEnvironments",
+          "Microsoft.App/containerApps",
+          "Microsoft.Sql/servers",
+          "Microsoft.Sql/servers/databases"
+        ]
+      },
+      { "platform": "azure_stacks", "mode": "read" },
+      { "platform": "azure_rbac", "mode": "read" },
+      { "platform": "azure_governance", "mode": "read" },
+      { "platform": "azure_cost", "mode": "read" },
+      { "platform": "azure_security", "mode": "read" }
+    ]
+  }
+}
