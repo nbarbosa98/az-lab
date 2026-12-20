@@ -56,7 +56,9 @@ with [docs/agent-smoke-test.md](docs/agent-smoke-test.md).
 
 ## How the agent fits in
 
-An Azure agent with an Azure MCP server helps review, explain and troubleshoot. It has
-read access to the subscription and write access only to a sandbox resource group.
-Everything that should last goes through a Terraform pull request. See
+Claude Code with the **azure-orchestrator** and the **azure-\*** MCP servers from
+[claude-ecosystem](https://github.com/nbarbosa98/claude-ecosystem) does the lab work: `/azure-lab`
+writes Terraform and opens the pull request (CI plans, you approve the apply), the servers read
+the subscription to discover and verify, and `/azure-orchestrate` prototypes in
+`rg-sandbox-sdc-01`. The agent never applies, merges or approves. Setup is five steps:
 [docs/agent-and-mcp.md](docs/agent-and-mcp.md).

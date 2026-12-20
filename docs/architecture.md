@@ -46,8 +46,9 @@ flowchart LR
   VAI -.diagnostics via policy.-> LAW
   VHUB <-->|peering| VSWE
   VHUB <-->|peering| VAI
-  AGENT[Azure agent + MCP] -.Reader.-> SUB
-  AGENT -->|Contributor| SBX
+  AGENT[Claude + azure-* MCP servers] -.read.-> SUB
+  AGENT -->|prototypes, approval page| SBX
+  AGENT -.Terraform PR.-> APPLY
 ```
 
 `*` Off by default; turned on for a study session (see [cost.md](cost.md)).
