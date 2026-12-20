@@ -8,6 +8,9 @@ subscription, and how it prototypes in the sandbox.
 
 ## Setup (once per machine)
 
+The full order, from cloud prerequisites to the first build, with a done-when check per step:
+[lab readiness checklist](https://github.com/nbarbosa98/claude-ecosystem/blob/main/docs/general/lab-readiness.md).
+
 You need: Claude Code, Node.js 22, Terraform `1.17.x`, Azure CLI, `gh`, a browser and an OS
 secret store (macOS Keychain, Windows, or `secret-tool` on Linux). Run it on your own machine,
 not in a cloud container: approvals open in your browser and the servers' certificates are
