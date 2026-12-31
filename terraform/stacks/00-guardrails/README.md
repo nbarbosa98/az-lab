@@ -1,5 +1,8 @@
 # 0. Guardrails
 
+Status: **code ready**, first pipeline deployment in
+[lesson 1](../../../docs/lessons/00-guardrails.md).
+
 Deployed first, before anything that costs money. Applied locally by the subscription
 Owner during setup; afterwards it changes only through PRs and `terraform-apply`.
 
