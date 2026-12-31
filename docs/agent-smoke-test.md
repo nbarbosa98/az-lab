@@ -57,7 +57,7 @@ az ad app federated-credential list --id <appId> --query "[].{subject:subject, i
 
 ## Stage 4: first pipeline run
 
-1. Set the GitHub variables and the `lab` environment ([setup.md](setup.md)).
+1. Set the GitHub secrets, variables and the `lab` environment ([setup.md](setup.md)).
 2. Open a PR that changes `terraform/stacks/00-guardrails` (e.g. the budget amount comment).
 3. Check that the `plan 00-guardrails` job runs and posts its plan as a comment.
 4. Merge, approve the `lab` deployment, and let the apply finish.
