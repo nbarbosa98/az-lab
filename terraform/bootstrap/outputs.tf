@@ -1,4 +1,4 @@
-# None of these are secrets. Copy them into GitHub repository variables (docs/setup.md).
+# No passwords here, but the repo is public: docs/setup.md says which go in as GitHub secrets.
 
 output "AZURE_TENANT_ID" {
   value = data.azurerm_client_config.current.tenant_id

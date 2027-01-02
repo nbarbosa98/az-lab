@@ -1,5 +1,8 @@
 # 0. Guardrails
 
+Status: **code ready**, first pipeline deployment in
+[lesson 1](../../../docs/lessons/00-guardrails.md).
+
 Deployed first, before anything that costs money. Applied locally by the subscription
 Owner during setup; afterwards it changes only through PRs and `terraform-apply`.
 
@@ -16,7 +19,7 @@ Allowed VM sizes: `Standard_B2ats_v2`, `Standard_B2als_v2`, `Standard_B2as_v2`,
 `Standard_B2s_v2`, `Standard_D2s_v5`, `Standard_D2as_v5`. Sweden Central does not offer the
 B-series v1 sizes (B1s, B2s) to this subscription.
 
-Inputs from GitHub variables: `BUDGET_CONTACT_EMAILS` (required, JSON list),
+Inputs from GitHub: secret `BUDGET_CONTACT_EMAILS` (required, JSON list), variable
 `AGENT_PRINCIPAL_ID` (optional).
 
 Side effects to know:

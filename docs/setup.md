@@ -66,20 +66,32 @@ If `init` fails with 403, your new Storage Blob Data Contributor role has not pr
 yet: wait a few minutes and retry. To rebuild everything from scratch later, delete
 `backend.tf` first (the backend does not exist yet at that point).
 
-## 2. GitHub repository variables
+## 2. GitHub secrets and variables
 
-Settings → Secrets and variables → Actions → **Variables** (none of these are secrets):
+Settings → Secrets and variables → Actions. The repo and its workflow logs are public, and
+GitHub prints each step's environment, so identifiers go in as secrets, which it masks.
+`scripts/redact.py` also removes them from plan comments and drift issues.
 
-| Variable | Value |
+**Secrets** (set these first):
+
+| Secret | Value |
 | --- | --- |
 | `AZURE_TENANT_ID` | bootstrap output |
 | `AZURE_SUBSCRIPTION_ID` | bootstrap output |
+| `BUDGET_CONTACT_EMAILS` | JSON list, e.g. `["you@example.com"]` (budget and 04-operations alerts) |
+| `GROUP_MEMBERS` | Optional. JSON map of Entra object IDs per team, e.g. `{"itops":["<your-object-id>"]}` |
+
+Dependabot pull requests cannot read Actions secrets. For plans on those, add the same
+secrets under Settings → Secrets and variables → Dependabot.
+
+**Variables** (setting the `AZURE_CLIENT_ID_*` ones switches the pipeline on):
+
+| Variable | Value |
+| --- | --- |
 | `AZURE_CLIENT_ID_PLAN` | bootstrap output |
 | `AZURE_CLIENT_ID_APPLY` | bootstrap output |
 | `TFSTATE_STORAGE_ACCOUNT` | bootstrap output |
-| `BUDGET_CONTACT_EMAILS` | JSON list, e.g. `["you@example.com"]` (budget and 04-operations alerts) |
 | `ADMIN_SSH_PUBLIC_KEY` | Optional. OpenSSH **public** key for 03-compute-storage VMs |
-| `GROUP_MEMBERS` | Optional. JSON map of Entra object IDs per team, e.g. `{"itops":["<your-object-id>"]}` |
 | `AGENT_PRINCIPAL_ID` | Optional. Object ID of a single, separate agent identity (Reader + sandbox Contributor). Leave unset when you use `/azure-setup`, which gives each MCP server its own identity and role ([agent-and-mcp.md](agent-and-mcp.md)) |
 
 Get your own object ID with `az ad signed-in-user show --query id -o tsv`.

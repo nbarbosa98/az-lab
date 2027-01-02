@@ -36,7 +36,8 @@ it there, do not hand-edit the allow list.
    Anything billed by the hour goes behind a toggle that defaults to `false`
    (see `docs/cost.md`).
 5. **No secrets or identifiers in the repo:** no keys, passwords, tenant, subscription or
-   object IDs, emails or `*.tfvars`. Values come from GitHub variables or data sources.
+   object IDs, emails or `*.tfvars`. Values come from GitHub secrets, variables or data sources.
+   Pipe any new workflow step that prints plan output through `scripts/redact.py`.
 6. **Before a pull request:** `terraform fmt -check -recursive`, then in each changed stack
    `terraform init -backend=false && terraform validate`, `tflint` with `.tflint.hcl`, and
    `terraform test` in modules that have tests. Fill in `.github/pull_request_template.md`.

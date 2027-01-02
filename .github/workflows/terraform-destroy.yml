@@ -28,8 +28,8 @@ env:
   TF_INPUT: "false"
   ARM_USE_OIDC: "true"
   ARM_USE_AZUREAD: "true"
-  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
   ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_APPLY }}
 
 jobs:
@@ -42,10 +42,10 @@ jobs:
       run:
         working-directory: terraform/stacks/${{ inputs.stack }}
     env:
-      TF_VAR_budget_contact_emails: ${{ vars.BUDGET_CONTACT_EMAILS }}
+      TF_VAR_budget_contact_emails: ${{ secrets.BUDGET_CONTACT_EMAILS }}
       TF_VAR_agent_principal_id: ${{ vars.AGENT_PRINCIPAL_ID }}
       TF_VAR_admin_ssh_public_key: ${{ vars.ADMIN_SSH_PUBLIC_KEY }}
-      TF_VAR_group_members: ${{ vars.GROUP_MEMBERS || '{}' }}
+      TF_VAR_group_members: ${{ secrets.GROUP_MEMBERS || '{}' }}
     steps:
       - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v4
@@ -53,5 +53,11 @@ jobs:
           terraform_version: "~1.17"
           terraform_wrapper: false
       - run: terraform init -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
-      - run: terraform plan -destroy -lock-timeout=5m -out=tfplan
-      - run: terraform apply -lock-timeout=5m tfplan
+      - name: terraform plan
+        run: |
+          set -o pipefail
+          terraform plan -destroy -lock-timeout=5m -out=tfplan 2>&1 | python3 "$GITHUB_WORKSPACE/scripts/redact.py"
+      - name: terraform apply
+        run: |
+          set -o pipefail
+          terraform apply -lock-timeout=5m tfplan 2>&1 | python3 "$GITHUB_WORKSPACE/scripts/redact.py"
