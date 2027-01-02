@@ -13,7 +13,7 @@ rule set at one level applies to everything below it. This stack works at subscr
 | | Question | Example |
 | --- | --- | --- |
 | RBAC | *Who* may act? | The SWE team may create VMs in its resource group |
-| Policy | *What* is allowed? | Nobody may create one outside Sweden Central |
+| Policy | *What* is allowed? | Nobody may create one outside Sweden Central or France Central |
 
 A request must pass both. Policy applies even to an Owner.
 

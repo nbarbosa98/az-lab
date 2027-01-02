@@ -3,8 +3,8 @@
 Status: **code ready**, first pipeline deployment in
 [lesson 1](../../../docs/lessons/00-guardrails.md).
 
-Deployed first, before anything that costs money. Applied locally by the subscription
-Owner during setup; afterwards it changes only through PRs and `terraform-apply`.
+Deployed first, before anything that costs money, through a pull request and
+`terraform-apply` like every other stack.
 
 - Monthly budget (€50) with email alerts at €10, €25, €50 actual spend and 100% forecast.
   Budgets alert; they do not stop spending.

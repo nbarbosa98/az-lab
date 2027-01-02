@@ -35,9 +35,9 @@ variable "budget_contact_emails" {
 }
 
 variable "budget_start_date" {
-  description = "First day of the budget period, RFC3339. Must be the first of a month."
+  description = "First day of the budget period, RFC3339. Must be the first of a month, and not before the current month when the budget is created. Changing it later recreates the budget."
   type        = string
-  default     = "2026-12-01T00:00:00Z"
+  default     = "2027-01-01T00:00:00Z"
 }
 
 variable "allowed_vm_skus" {

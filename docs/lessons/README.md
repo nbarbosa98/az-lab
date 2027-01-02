@@ -61,7 +61,37 @@ Words you will meet in the code:
 
 GitHub needs an identity in Azure, and Terraform needs somewhere to keep its state. Neither can
 be created by the pipeline that depends on them, so you create them once from your own
-machine. This is the bootstrap: follow [setup.md](../setup.md), sections 1 to 4.
+machine. This is the bootstrap. Follow [setup.md](../setup.md), sections 1 to 4, with this page
+next to it.
+
+**Predict the plan.** In `terraform/bootstrap`, `terraform plan -out=tfplan` should end with
+**28 to add, 0 to change, 0 to destroy**. Find each group before you apply:
+
+| Group | Count | Purpose |
+| --- | --- | --- |
+| Random suffix, resource group, storage account, 2 containers, delete lock | 6 | Protected home for Terraform state |
+| Your own access to that storage | 1 | Lets you create the containers |
+| 2 apps, 2 service principals, 3 OIDC trusts | 7 | The `plan` and `apply` identities, with no passwords |
+| Microsoft Graph permissions | 7 | Read the directory; `apply` may also create groups |
+| Azure role assignments for the two identities | 6 | `plan` reads; `apply` changes, but can never grant Owner |
+| Custom role `Lab VM Operator` | 1 | Used in lesson 2 |
+
+**If the containers fail with a 403,** your new storage role has not taken effect yet. Wait a few
+minutes, then plan and apply again. Terraform continues where it stopped, because the state
+records what already exists.
+
+**Set the secrets without showing them.** Run these in `terraform/bootstrap`. The values go
+straight from Terraform to GitHub:
+
+```bash
+gh secret set AZURE_TENANT_ID --repo nbarbosa98/az-lab --body "$(terraform output -raw AZURE_TENANT_ID)"
+```
+
+```bash
+gh secret set AZURE_SUBSCRIPTION_ID --repo nbarbosa98/az-lab --body "$(terraform output -raw AZURE_SUBSCRIPTION_ID)"
+```
+
+Set the `AZURE_CLIENT_ID_*` variables last: they switch the pipeline on.
 
 What to understand on the way:
 
