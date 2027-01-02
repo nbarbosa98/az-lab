@@ -31,7 +31,7 @@ it there, do not hand-edit the allow list.
 3. **Sandbox only for MCP writes:** `rg-sandbox-sdc-01`, tag `managed-by = agent`, delete
    at the end of the session.
 4. **Conventions:** CAF-style names with `-sdc-`, tags `team`, `env`, `phase`, `owner`,
-   `managed-by` on every resource group, only `swedencentral` (+ `global`), VM sizes only from
+   `managed-by` on every resource group, only `swedencentral` or `francecentral` (+ `global`), VM sizes only from
    `allowed_vm_skus` in `00-guardrails`, every VM through `modules/linux-vm` (19:00 shutdown).
    Anything billed by the hour goes behind a toggle that defaults to `false`
    (see `docs/cost.md`).

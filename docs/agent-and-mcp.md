@@ -74,7 +74,7 @@ lab's Azure Policy (location, VM size, tags), and rule 3 below.
    resource tagged `managed-by = terraform`.
 3. Tag sandbox resources `managed-by = agent`, and delete them at the end of a session.
 4. Never apply, destroy, import or merge; never approve the `lab` environment.
-5. Never create resources outside `swedencentral`, or VM sizes outside the allowed list
+5. Never create resources outside `swedencentral` or `francecentral`, or VM sizes outside the allowed list
    (Azure Policy blocks this anyway).
 6. Never write secrets, keys, emails or tenant details into the repo.
 
