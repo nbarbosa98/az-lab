@@ -23,7 +23,7 @@
   "budget": { "amount": 50, "currency": "EUR" },
   "setup": {
     "profile": "azlab",
-    "locations": ["swedencentral"],
+    "locations": ["swedencentral", "francecentral"],
     "currency": "EUR",
     "platforms": [
       {

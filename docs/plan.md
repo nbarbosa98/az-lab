@@ -34,7 +34,7 @@ Track: AZ-104 first, then AZ-400. Phases 0 and 6 (pipeline, modules, testing) an
 
 - Budget €50/month, emails at €10, €25 and €50 actual spend, plus a 100% forecast alert.
   Budgets **alert only**; they do not stop resources.
-- Azure Policy allows only `swedencentral` (+ `global`) and a short list of small VM sizes
+- Azure Policy allows only `swedencentral` and `francecentral` (+ `global`) and a short list of small VM sizes
   (B-series v2 and D2 v5).
 - Every VM gets an auto-shutdown schedule (19:00) in its module.
 - Expensive resources are deployed for a study session and then destroyed with the

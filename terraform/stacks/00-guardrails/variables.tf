@@ -7,7 +7,7 @@ variable "location" {
 variable "allowed_locations" {
   description = "Regions Azure Policy allows. 'global' is needed for some global resources such as DNS zones."
   type        = list(string)
-  default     = ["swedencentral", "global"]
+  default     = ["swedencentral", "francecentral", "global"]
 }
 
 variable "owner" {
